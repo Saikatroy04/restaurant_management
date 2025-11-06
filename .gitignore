@@ -4,7 +4,12 @@ __pycache__/
 .env
 venv/
 env/
+.venv/
+ENV/
 .vscode/
 .idea/
 *.log
 instance/
+*.sqlite
+*.sqlite3
+cookies.txt
