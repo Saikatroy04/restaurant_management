@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Select Table - RMS{% endblock %}
+
+{% block content %}
+<div class="text-center mb-4">
+    <h1><i class="bi bi-grid-3x3-gap"></i> Select a Table</h1>
+    <p class="text-muted">Choose a table to manage its billing</p>
+</div>
+
+<!-- Tables Grid -->
+<div class="row">
+    {% for table in tables %}
+    <div class="col-md-3 col-sm-6 col-lg-2 mb-4">
+        <a href="{{ url_for('table_detail', table_id=table.id) }}" class="text-decoration-none">
+            <div class="card table-card table-status-{{ table.status }} h-100">
+                <div class="card-body text-center p-3">
+                    <div class="table-icon mb-2">
+                        <i class="bi bi-table" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="mb-2">Table {{ table.table_number }}</h5>
+                    <p class="mb-2">
+                        <span class="badge 
+                            {% if table.status == 'available' %}bg-success
+                            {% elif table.status == 'occupied' %}bg-warning text-dark
+                            {% else %}bg-danger{% endif %}">
+                            {% if table.status == 'available' %}
+                                Available
+                            {% elif table.status == 'occupied' %}
+                                In Use
+                            {% else %}
+                                Bill Ready
+                            {% endif %}
+                        </span>
+                    </p>
+                    <h6 class="mb-0 text-primary">${{ "%.2f"|format(table.current_total) }}</h6>
+                    <small class="text-muted">Current Bill</small>
+                </div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<style>
+    .table-card {
+        transition: all 0.3s ease;
+        cursor: pointer;
+        border: 2px solid transparent;
+    }
+    
+    .table-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
+        border-color: #667eea;
+    }
+    
+    .table-icon {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 60px;
+    }
+    
+    .table-status-available:hover {
+        border-color: #28a745;
+    }
+    
+    .table-status-occupied:hover {
+        border-color: #ffc107;
+    }
+    
+    .table-status-bill_ready:hover {
+        border-color: #dc3545;
+    }
+</style>
+{% endblock %}

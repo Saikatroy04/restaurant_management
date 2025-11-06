@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions - RMS{% endblock %}
+
+{% block content %}
+<h1 class="mb-4"><i class="bi bi-receipt"></i> Transaction History</h1>
+
+<div class="card">
+    <div class="card-body">
+        {% if transactions.items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Table</th>
+                        <th>Subtotal</th>
+                        <th>Tax</th>
+                        <th>Service</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Date</th>
+                        <th>Served By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions.items %}
+                    <tr>
+                        <td>#{{ transaction.id }}</td>
+                        <td>Table {{ transaction.table_number }}</td>
+                        <td>${{ "%.2f"|format(transaction.subtotal) }}</td>
+                        <td>${{ "%.2f"|format(transaction.tax) }}</td>
+                        <td>${{ "%.2f"|format(transaction.service_charge) }}</td>
+                        <td><strong>${{ "%.2f"|format(transaction.total) }}</strong></td>
+                        <td><span class="badge bg-secondary">{{ transaction.payment_method.title() }}</span></td>
+                        <td>{{ transaction.completed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ transaction.user.username if transaction.user else 'N/A' }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-info view-details-btn" 
+                                    data-transaction-id="{{ transaction.id }}" 
+                                    data-items='{{ transaction.items_json|safe }}'>
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <a href="{{ url_for('download_bill_pdf', transaction_id=transaction.id) }}" class="btn btn-sm btn-danger">
+                                <i class="bi bi-file-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if transactions.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('transactions', page=transactions.prev_num) }}">Previous</a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in transactions.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == transactions.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('transactions', page=page_num) }}">{{ page_num }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if transactions.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('transactions', page=transactions.next_num) }}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+            <p class="mt-3">No transactions yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Transaction Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Transaction Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="transactionDetails"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const detailsModal = new bootstrap.Modal(document.getElementById('detailsModal'));
+
+// View details using event delegation
+$(document).on('click', '.view-details-btn', function() {
+    const itemsJson = $(this).data('items');
+    const items = typeof itemsJson === 'string' ? JSON.parse(itemsJson) : itemsJson;
+    
+    let html = '<h6>Items Ordered:</h6>';
+    html += '<table class="table table-sm">';
+    html += '<thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>';
+    html += '<tbody>';
+    
+    items.forEach(item => {
+        html += `<tr>
+            <td>${item.name}</td>
+            <td>${item.quantity}</td>
+            <td>$${item.price.toFixed(2)}</td>
+            <td>$${item.total.toFixed(2)}</td>
+        </tr>`;
+    });
+    
+    html += '</tbody></table>';
+    
+    document.getElementById('transactionDetails').innerHTML = html;
+    detailsModal.show();
+});
+</script>
+{% endblock %}

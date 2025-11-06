@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - RMS{% endblock %}
+
+{% block content %}
+<h1 class="mb-4"><i class="bi bi-speedometer2"></i> Dashboard</h1>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-currency-dollar me-3"></i>
+                <div>
+                    <h6>Today's Revenue</h6>
+                    <h3>${{ stats.today_revenue }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-graph-up me-3"></i>
+                <div>
+                    <h6>Total Revenue</h6>
+                    <h3>${{ stats.total_revenue }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-table me-3"></i>
+                <div>
+                    <h6>Occupied Tables</h6>
+                    <h3>{{ stats.occupied_tables }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-check-circle me-3"></i>
+                <div>
+                    <h6>Total Tables</h6>
+                    <h3>{{ stats.total_tables }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tables Grid -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-grid-3x3-gap"></i> Restaurant Tables</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for table in tables %}
+                    <div class="col-md-3 col-sm-6 mb-3">
+                        <div class="card table-status-{{ table.status }}">
+                            <div class="card-body text-center">
+                                <h4><i class="bi bi-table"></i> Table {{ table.table_number }}</h4>
+                                <p class="mb-2">
+                                    <span class="badge 
+                                        {% if table.status == 'available' %}bg-success
+                                        {% elif table.status == 'occupied' %}bg-warning
+                                        {% else %}bg-danger{% endif %}">
+                                        {{ table.status.replace('_', ' ').title() }}
+                                    </span>
+                                </p>
+                                <h5 class="mb-3">${{ "%.2f"|format(table.current_total) }}</h5>
+                                <a href="{{ url_for('table_detail', table_id=table.id) }}" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Auto-refresh dashboard every 30 seconds
+    setTimeout(function() {
+        location.reload();
+    }, 30000);
+</script>
+{% endblock %}

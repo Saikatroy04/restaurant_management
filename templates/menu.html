@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Menu - RMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="bi bi-book"></i> Menu Management</h1>
+    {% if current_user.role == 'admin' %}
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addMenuModal">
+        <i class="bi bi-plus-circle"></i> Add Menu Item
+    </button>
+    {% endif %}
+</div>
+
+<!-- Search and Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('menu') }}" class="row g-3">
+            <div class="col-md-6">
+                <input type="text" class="form-control" name="search" placeholder="Search menu items..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" name="category">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %}>{{ cat.title() }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Menu Items -->
+<div class="row">
+    {% for item in menu_items %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 {% if not item.available %}opacity-50{% endif %}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title">{{ item.name }}</h5>
+                    <span class="badge bg-info">{{ item.category.title() }}</span>
+                </div>
+                <p class="card-text text-muted">{{ item.description }}</p>
+                <h4 class="text-success">${{ "%.2f"|format(item.price) }}</h4>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge {% if item.available %}bg-success{% else %}bg-danger{% endif %}">
+                        {{ 'Available' if item.available else 'Unavailable' }}
+                    </span>
+                    {% if current_user.role == 'admin' %}
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary edit-menu-btn" 
+                                data-id="{{ item.id }}" 
+                                data-name="{{ item.name }}" 
+                                data-description="{{ item.description }}" 
+                                data-price="{{ item.price }}" 
+                                data-category="{{ item.category }}" 
+                                data-available="{{ item.available }}">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger delete-menu-btn" data-id="{{ item.id }}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if not menu_items %}
+<div class="text-center py-5 text-muted">
+    <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+    <p class="mt-3">No menu items found.</p>
+</div>
+{% endif %}
+
+<!-- Add Menu Item Modal -->
+<div class="modal fade" id="addMenuModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Menu Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addMenuForm">
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input type="text" class="form-control" id="addName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="addDescription" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price</label>
+                        <input type="number" class="form-control" id="addPrice" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" id="addCategory" required>
+                            <option value="appetizer">Appetizer</option>
+                            <option value="main">Main Course</option>
+                            <option value="dessert">Dessert</option>
+                            <option value="beverage">Beverage</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="addMenuItem()">Add Item</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Menu Item Modal -->
+<div class="modal fade" id="editMenuModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Menu Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editMenuForm">
+                    <input type="hidden" id="editId">
+                    <div class="mb-3">
+                        <label class="form-label">Name</label>
+                        <input type="text" class="form-control" id="editName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="editDescription" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Price</label>
+                        <input type="number" class="form-control" id="editPrice" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" id="editCategory" required>
+                            <option value="appetizer">Appetizer</option>
+                            <option value="main">Main Course</option>
+                            <option value="dessert">Dessert</option>
+                            <option value="beverage">Beverage</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editAvailable">
+                            <label class="form-check-label" for="editAvailable">Available</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="updateMenuItem()">Update Item</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const addModal = new bootstrap.Modal(document.getElementById('addMenuModal'));
+const editModal = new bootstrap.Modal(document.getElementById('editMenuModal'));
+
+// Add menu item
+function addMenuItem() {
+    const data = {
+        name: $('#addName').val(),
+        description: $('#addDescription').val(),
+        price: $('#addPrice').val(),
+        category: $('#addCategory').val()
+    };
+    
+    $.ajax({
+        url: '/api/menu/add',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+        success: function(response) {
+            addModal.hide();
+            location.reload();
+        },
+        error: function(xhr) {
+            alert('Error adding menu item');
+        }
+    });
+}
+
+// Edit menu item - using event delegation
+$(document).on('click', '.edit-menu-btn', function() {
+    const btn = $(this);
+    const id = btn.data('id');
+    const name = btn.data('name');
+    const description = btn.data('description');
+    const price = btn.data('price');
+    const category = btn.data('category');
+    const available = btn.data('available');
+    
+    $('#editId').val(id);
+    $('#editName').val(name);
+    $('#editDescription').val(description);
+    $('#editPrice').val(price);
+    $('#editCategory').val(category);
+    $('#editAvailable').prop('checked', available);
+    editModal.show();
+});
+
+// Update menu item
+function updateMenuItem() {
+    const id = $('#editId').val();
+    const data = {
+        name: $('#editName').val(),
+        description: $('#editDescription').val(),
+        price: $('#editPrice').val(),
+        category: $('#editCategory').val(),
+        available: $('#editAvailable').is(':checked')
+    };
+    
+    $.ajax({
+        url: `/api/menu/update/${id}`,
+        method: 'PUT',
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+        success: function(response) {
+            editModal.hide();
+            location.reload();
+        },
+        error: function(xhr) {
+            alert('Error updating menu item');
+        }
+    });
+}
+
+// Delete menu item - using event delegation
+$(document).on('click', '.delete-menu-btn', function() {
+    const id = $(this).data('id');
+    
+    if (confirm('Delete this menu item?')) {
+        $.ajax({
+            url: `/api/menu/delete/${id}`,
+            method: 'DELETE',
+            success: function(response) {
+                location.reload();
+            },
+            error: function(xhr) {
+                alert('Error deleting menu item');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

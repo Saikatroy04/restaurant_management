@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}Table {{ table.table_number }} - RMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4" data-table-id="{{ table.id }}">
+    <h1><i class="bi bi-table"></i> Table {{ table.table_number }}</h1>
+    <div>
+        <a href="{{ url_for('select_table') }}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Tables
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Current Order -->
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-cart"></i> Current Order</h5>
+                <span class="badge 
+                    {% if table.status == 'available' %}bg-success
+                    {% elif table.status == 'occupied' %}bg-warning
+                    {% else %}bg-danger{% endif %}">
+                    {{ table.status.replace('_', ' ').title() }}
+                </span>
+            </div>
+            <div class="card-body">
+                {% if order_items %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderItemsTable">
+                            {% for item in order_items %}
+                            <tr data-item-id="{{ item.id }}">
+                                <td>{{ item.menu_item.name }}</td>
+                                <td>${{ "%.2f"|format(item.price) }}</td>
+                                <td>
+                                    <div class="input-group" style="width: 120px;">
+                                        <button class="btn btn-sm btn-outline-secondary qty-decrease" data-item-id="{{ item.id }}">-</button>
+                                        <input type="number" class="form-control form-control-sm text-center qty-input" value="{{ item.quantity }}" min="1" id="qty-{{ item.id }}" data-item-id="{{ item.id }}">
+                                        <button class="btn btn-sm btn-outline-secondary qty-increase" data-item-id="{{ item.id }}">+</button>
+                                    </div>
+                                </td>
+                                <td>${{ "%.2f"|format(item.get_total()) }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-danger remove-item-btn" data-item-id="{{ item.id }}">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-6 offset-md-6">
+                        <table class="table table-sm">
+                            <tr>
+                                <td><strong>Subtotal:</strong></td>
+                                <td class="text-end" id="subtotal">${{ "%.2f"|format(table.current_total) }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tax (8%):</strong></td>
+                                <td class="text-end" id="tax">${{ "%.2f"|format(table.current_total * 0.08) }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Service (10%):</strong></td>
+                                <td class="text-end" id="service">${{ "%.2f"|format(table.current_total * 0.10) }}</td>
+                            </tr>
+                            <tr class="table-primary">
+                                <td><strong>Total:</strong></td>
+                                <td class="text-end" id="total"><strong>${{ "%.2f"|format(table.current_total * 1.18) }}</strong></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-warning" onclick="clearTable()">
+                        <i class="bi bi-arrow-clockwise"></i> Clear Table
+                    </button>
+                    <button class="btn btn-success btn-lg" onclick="completeBill()" {% if not order_items %}disabled{% endif %}>
+                        <i class="bi bi-check-circle"></i> PAID - Reset to Zero
+                    </button>
+                </div>
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-cart-x" style="font-size: 3rem;"></i>
+                    <p class="mt-3">No items in the order yet. Add items from the menu.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Menu Items -->
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-book"></i> Menu Items</h5>
+            </div>
+            <div class="card-body" style="max-height: 600px; overflow-y: auto;">
+                <input type="text" class="form-control mb-3" id="menuSearch" placeholder="Search menu...">
+                
+                {% set categories = {} %}
+                {% for item in menu_items %}
+                    {% set _ = categories.update({item.category: categories.get(item.category, []) + [item]}) %}
+                {% endfor %}
+                
+                {% for category, items in categories.items() %}
+                <h6 class="mt-3 mb-2 text-primary">{{ category.title() }}</h6>
+                {% for item in items %}
+                <div class="card mb-2 menu-item" data-name="{{ item.name.lower() }}">
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-0">{{ item.name }}</h6>
+                                <small class="text-muted">{{ item.description }}</small>
+                                <p class="mb-0 text-success"><strong>${{ "%.2f"|format(item.price) }}</strong></p>
+                            </div>
+                            <button class="btn btn-sm btn-primary add-item-btn" data-menu-id="{{ item.id }}">
+                                <i class="bi bi-plus-circle"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal fade" id="paymentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Complete Payment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <h4 class="text-center mb-4">Total: $<span id="modalTotal">0.00</span></h4>
+                <div class="mb-3">
+                    <label class="form-label">Payment Method</label>
+                    <select class="form-select" id="paymentMethod">
+                        <option value="cash">Cash</option>
+                        <option value="card">Credit/Debit Card</option>
+                        <option value="upi">UPI</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="confirmPaymentBtn">Confirm Payment</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Get table ID from data attribute
+const tableId = parseInt($('[data-table-id]').data('table-id'));
+const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+
+// Menu search
+$('#menuSearch').on('keyup', function() {
+    const searchTerm = $(this).val().toLowerCase();
+    $('.menu-item').each(function() {
+        const itemName = $(this).data('name');
+        if (itemName.includes(searchTerm)) {
+            $(this).show();
+        } else {
+            $(this).hide();
+        }
+    });
+});
+
+// Add item to table - using event delegation
+$(document).on('click', '.add-item-btn', function() {
+    const menuItemId = $(this).data('menu-id');
+    
+    $.ajax({
+        url: `/api/table/${tableId}/add_item`,
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({
+            menu_item_id: menuItemId,
+            quantity: 1
+        }),
+        success: function(response) {
+            location.reload();
+        },
+        error: function(xhr) {
+            alert('Error adding item');
+        }
+    });
+});
+
+// Remove item from table
+$(document).on('click', '.remove-item-btn', function() {
+    const itemId = $(this).data('item-id');
+    
+    if (confirm('Remove this item?')) {
+        $.ajax({
+            url: `/api/table/${tableId}/remove_item/${itemId}`,
+            method: 'DELETE',
+            success: function(response) {
+                location.reload();
+            },
+            error: function(xhr) {
+                alert('Error removing item');
+            }
+        });
+    }
+});
+
+// Decrease quantity
+$(document).on('click', '.qty-decrease', function() {
+    const itemId = $(this).data('item-id');
+    const input = document.getElementById(`qty-${itemId}`);
+    let newQty = parseInt(input.value) - 1;
+    if (newQty < 1) newQty = 1;
+    input.value = newQty;
+    updateQuantity(itemId, newQty);
+});
+
+// Increase quantity
+$(document).on('click', '.qty-increase', function() {
+    const itemId = $(this).data('item-id');
+    const input = document.getElementById(`qty-${itemId}`);
+    let newQty = parseInt(input.value) + 1;
+    input.value = newQty;
+    updateQuantity(itemId, newQty);
+});
+
+// Direct quantity input change
+$(document).on('change', '.qty-input', function() {
+    const itemId = $(this).data('item-id');
+    const quantity = parseInt($(this).val());
+    if (quantity < 1) {
+        $(this).val(1);
+        updateQuantity(itemId, 1);
+    } else {
+        updateQuantity(itemId, quantity);
+    }
+});
+
+// Update quantity function
+function updateQuantity(itemId, quantity) {
+    $.ajax({
+        url: `/api/table/${tableId}/update_quantity/${itemId}`,
+        method: 'PUT',
+        contentType: 'application/json',
+        data: JSON.stringify({ quantity: quantity }),
+        success: function(response) {
+            location.reload();
+        },
+        error: function(xhr) {
+            alert('Error updating quantity');
+        }
+    });
+}
+
+// Clear table function (called from inline button)
+function clearTable() {
+    if (confirm('Clear all items from this table?')) {
+        $.ajax({
+            url: `/api/table/${tableId}/clear`,
+            method: 'POST',
+            success: function(response) {
+                location.reload();
+            },
+            error: function(xhr) {
+                alert('Error clearing table');
+            }
+        });
+    }
+}
+
+// Complete bill function (called from inline button)
+function completeBill() {
+    const totalText = document.getElementById('total').textContent;
+    const total = totalText.replace('$', '').trim();
+    document.getElementById('modalTotal').textContent = total;
+    paymentModal.show();
+}
+
+// Confirm payment - using event listener
+$('#confirmPaymentBtn').on('click', function() {
+    const paymentMethod = document.getElementById('paymentMethod').value;
+    
+    $.ajax({
+        url: `/api/table/${tableId}/complete_bill`,
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ payment_method: paymentMethod }),
+        success: function(response) {
+            paymentModal.hide();
+            
+            // Show success message
+            const successMsg = `
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <h5><i class="bi bi-check-circle-fill"></i> Payment Successful!</h5>
+                    <p>${response.message}</p>
+                    <p>You can now use this table for a new order.</p>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            // Redirect to table selection page after 2 seconds
+            setTimeout(function() {
+                window.location.href = '/select-table';
+            }, 2000);
+            
+            // Show success message immediately
+            $('body').prepend(successMsg);
+            window.scrollTo(0, 0);
+        },
+        error: function(xhr) {
+            alert('Error completing payment. Please try again.');
+        }
+    });
+});
+</script>
+{% endblock %}
